@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
-import Svg, { Line as SvgLine, Polyline } from 'react-native-svg';
+import Svg, { Polyline, Circle as SvgCircle } from 'react-native-svg';
 import { Box, useAppTheme } from '@/theme';
+import type { InputMode } from '@/games/_engine/types';
 import type { Point, Stroke } from '@/lib/stroke';
 
 interface Props {
@@ -10,8 +11,10 @@ interface Props {
   reference?: React.ReactNode;
   /** The reveal overlay drawn on top; when present, capturing is disabled. */
   overlay?: React.ReactNode;
-  /** Whether the surface should accept a stroke right now. */
+  /** Whether the surface should accept input right now. */
   capturing: boolean;
+  /** 'stroke' needs a drag (≥2 points); 'tap' completes on a single tap. Defaults to stroke. */
+  mode?: InputMode;
   onStrokeComplete: (stroke: Stroke) => void;
 }
 
@@ -22,23 +25,19 @@ interface Props {
  * rendering (Skia) or gesture-handler can replace the internals without touching game
  * logic, which never imports from here (see docs/02 + docs/04).
  */
-export function DrawingSurface({ size, reference, overlay, capturing, onStrokeComplete }: Props) {
+export function DrawingSurface({ size, reference, overlay, capturing, mode = 'stroke', onStrokeComplete }: Props) {
   const theme = useAppTheme();
   const [points, setPoints] = useState<Point[]>([]);
-  const pointsRef = useRef<Point[]>([]);
   const startT = useRef(0);
   const active = capturing && !overlay;
+  const minPoints = mode === 'tap' ? 1 : 2;
 
   const addPoint = (e: GestureResponderEvent) => {
     const { locationX, locationY } = e.nativeEvent;
     const x = Math.max(0, Math.min(size, locationX));
     const y = Math.max(0, Math.min(size, locationY));
-    pointsRef.current = [...pointsRef.current, { x, y, t: Date.now() - startT.current }];
-    setPoints(pointsRef.current);
+    setPoints((prev) => [...prev, { x, y, t: Date.now() - startT.current }]);
   };
-
-  const grid = theme.colors.hairline;
-  const gridLines = [0.25, 0.5, 0.75];
 
   return (
     <Box
@@ -50,18 +49,6 @@ export function DrawingSurface({ size, reference, overlay, capturing, onStrokeCo
       borderColor="hairline"
       overflow="hidden"
     >
-      {/* Faint background grid */}
-      <View pointerEvents="none" style={{ position: 'absolute', width: size, height: size }}>
-        <Svg width={size} height={size}>
-          {gridLines.map((g) => (
-            <SvgLine key={`h${g}`} x1={0} y1={size * g} x2={size} y2={size * g} stroke={grid} strokeWidth={1} opacity={0.5} />
-          ))}
-          {gridLines.map((g) => (
-            <SvgLine key={`v${g}`} x1={size * g} y1={0} x2={size * g} y2={size} stroke={grid} strokeWidth={1} opacity={0.5} />
-          ))}
-        </Svg>
-      </View>
-
       {/* Reference (behind the stroke) */}
       {reference ? (
         <View pointerEvents="none" style={{ position: 'absolute', width: size, height: size }}>
@@ -85,6 +72,15 @@ export function DrawingSurface({ size, reference, overlay, capturing, onStrokeCo
         </View>
       ) : null}
 
+      {/* Tap marker: a single tap has no line to draw, so show a dot where the finger landed. */}
+      {mode === 'tap' && points.length === 1 ? (
+        <View pointerEvents="none" style={{ position: 'absolute', width: size, height: size }}>
+          <Svg width={size} height={size}>
+            <SvgCircle cx={points[0].x} cy={points[0].y} r={6} fill={theme.colors.accent} />
+          </Svg>
+        </View>
+      ) : null}
+
       {/* Reveal overlay (on top) */}
       {overlay ? (
         <View pointerEvents="none" style={{ position: 'absolute', width: size, height: size }}>
@@ -100,14 +96,15 @@ export function DrawingSurface({ size, reference, overlay, capturing, onStrokeCo
         onResponderGrant={(e) => {
           if (!active) return;
           startT.current = Date.now();
-          pointsRef.current = [{ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY, t: 0 }];
-          setPoints(pointsRef.current);
+          setPoints([{ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY, t: 0 }]);
         }}
         onResponderMove={(e) => active && addPoint(e)}
         onResponderRelease={() => {
           if (!active) return;
-          const pts = pointsRef.current;
-          if (pts.length >= 2) onStrokeComplete({ points: pts });
+          setPoints((prev) => {
+            if (prev.length >= minPoints) onStrokeComplete({ points: prev });
+            return prev;
+          });
         }}
       />
     </Box>

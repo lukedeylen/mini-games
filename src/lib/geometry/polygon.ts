@@ -20,6 +20,27 @@ export function polygonArea(poly: Vec[]): number {
   return Math.abs(a) / 2;
 }
 
+/** Shortest distance from point p to segment ab. */
+export function distToSegment(p: Vec, a: Vec, b: Vec): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  if (len2 < 1e-12) return Math.hypot(p.x - a.x, p.y - a.y);
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** Shortest distance from point p to the closed polygon outline (nearest edge). */
+export function pointToPolygonDist(p: Vec, poly: Vec[]): number {
+  let min = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const d = distToSegment(p, poly[i], poly[(i + 1) % poly.length]);
+    if (d < min) min = d;
+  }
+  return min;
+}
+
 export function polygonPerimeter(poly: Vec[]): number {
   let per = 0;
   for (let i = 0; i < poly.length; i++) per += dist(poly[i], poly[(i + 1) % poly.length]);

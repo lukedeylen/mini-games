@@ -221,6 +221,88 @@ library + random generator live in `src/lib/shapes`.
 
 ---
 
+## Game 4 — Symmetry
+
+**Prompt:** *Draw the mirror image across the line.* A **half-shape** is shown as an open
+outline on one side of a centre **axis** (a dashed line down the middle, or across it); the
+player draws the missing mirrored half in one stroke so the two halves complete a symmetric
+shape.
+
+**Reference:** the given half (an open polyline, in ink) + the dashed axis. The half's two
+ends sit **on** the axis, so a correct mirror closes the shape where they meet.
+
+**Input:** one stroke — the player's attempt at the mirrored half.
+
+### How we measure
+
+1. **Build the ideal mirror.** Reflect the given half across the axis (vertical → reflect x;
+   horizontal → reflect y) to get the exact curve the player is chasing.
+2. **Mirror match.** Resample both the player's stroke and the ideal mirror to a common point
+   count and take the **symmetric chamfer distance** between them (mean nearest-distance each
+   way), normalized by the whole shape's extent. This is "how well your half mirrors the
+   given half," and it's direction-agnostic (drawing the curve either way round is fine).
+3. **Axis anchors.** Compare the stroke's two **endpoints** to the ideal endpoints (the points
+   on the axis where the shape closes), order-independent — rewarding a half that actually
+   meets the axis where it should.
+
+### Metrics → score
+
+| Metric | Measures | How | Weight |
+| --- | --- | --- | --- |
+| **Mirror** | Does your curve match the true reflection? | Chamfer(player, ideal) ÷ shape extent → falloff. | **0.70** |
+| **Axis anchors** | Did your ends meet the axis at the join points? | Mean endpoint gap ÷ shape extent → falloff. | **0.30** |
+
+`total = 0.70·mirror + 0.30·anchors`.
+
+**Reveal:** keep the player's stroke on screen, then overlay the **ideal mirror** (dashed,
+band-coloured) beside the given half and the axis — the gap between the two curves *is* the
+mirror score. A "Npx off the mirror" readout counts the deviation. MetricBars (Mirror · Axis
+anchors) then the dial.
+
+New geometry helpers (pure, in `src/lib/geometry/curve.ts`): `resampleOpen`,
+`pointToPolylineDist`, `polylineChamfer`. Half-shape templates live in the game's scoring
+file and are reused across both axes (a left-half template is transposed into a top-half for
+horizontal-axis rounds).
+
+---
+
+## Game 5 — Midpoint
+
+**Prompt:** *Tap the centre of the shape.* A filled shape is shown; the player **taps** where
+they think the centre is. The fastest, simplest game in the set — pure distance-to-centre, and
+the only game that isn't a drag.
+
+**Reference:** the filled shape (same rendering as Divide).
+
+**Input:** a single **tap** (a tiny stroke also works). This is the first game to use the
+shell's `input: 'tap'` mode — `DrawingSurface` completes the round on a one-point tap instead
+of requiring a ≥2-point drag, and shows a dot where the finger lands. The **mark** is the
+centroid of the tap's point(s); the **true centre** is the shape's **area centroid** (centre
+of mass). Scoring still receives a normal `Stroke` (a tap is a one-point stroke), so the pure
+`score()` is unchanged and fully testable.
+
+### How we measure
+
+Distance from the mark to the true centre, normalized by the shape's **equivalent radius**
+`R = √(area/π)` so the difficulty means the same thing at any shape size.
+
+| Metric | Measures | How | Weight |
+| --- | --- | --- | --- |
+| **On centre** | How close to the true centre? | Linear falloff on (mark→centre distance ÷ R). | **1.0** |
+
+The x/y offset is kept in `detail` to drive the reveal (which way you missed), but the score
+itself is the single, honest distance.
+
+**Reveal:** outline the shape, drop a **crosshair** on the true centre and an accent **dot**
+on the player's mark, join them with a dashed line, and read out "Npx from centre." The dial
+counts up. (For concave shapes the centroid can sit outside the outline — that's correct, and
+part of what makes Hard hard.)
+
+Reuses the Divide shape pools (`regular` / `familiar` / `random` in `src/lib/shapes`) and
+`polygonCentroid` / `polygonArea` from `src/lib/geometry`.
+
+---
+
 ## Difficulty modes
 
 Difficulty is **data, not code branches** — a config object per game/level. Same scoring
@@ -260,6 +342,21 @@ interface Difficulty {
 | Shapes | regular convex (square, circle, triangle, regular polygons) | familiar-object silhouettes (recognizable, some intuition) | seeded random irregular / concave polygons |
 | Balance σ | wide | medium | tight |
 | Extras | often symmetric → gentle | recognition helps | no symmetry to lean on |
+
+### Symmetry
+
+| | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Templates | simple halves (triangle, leaf, arc) | + bell, bracket | + spike; concave halves |
+| Axis | vertical only | vertical + horizontal | vertical + horizontal |
+| Tolerances (σ) | wide | medium | tight |
+
+### Midpoint
+
+| | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Shapes | regular convex (obvious centre) | familiar silhouettes | seeded random irregular / concave |
+| Distance σ | wide | medium | tight |
 
 **Design rule:** a metric's *weights* stay the same across difficulties (so the *meaning* of
 a good square is constant); only the **`tol` tolerances** and the **prompt pool** change. This

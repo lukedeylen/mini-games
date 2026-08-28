@@ -40,10 +40,11 @@ instructions, and the score reveal makes them smile and want another go.
   angle between them. (Reuses line-fit twice.)
 - **Bisect** — a segment or angle is shown; draw the line that halves it. Scores position +
   angle. (New metric: Position — already anticipated in the framework.)
-- **Midpoint / Centre** — tap or a tiny stroke to mark the centre of a shown shape. Pure
-  distance-to-true-centre scoring; fastest game in the set.
-- **Symmetry** — a half-shape is shown; draw its mirror across a shown axis. Scores how well
-  the drawn half mirrors the given half.
+- ~~**Midpoint / Centre**~~ — **built.** Tap or a tiny stroke to mark the centre of a shown
+  shape; pure distance-to-true-centre scoring, the fastest game in the set. See `docs/03`
+  (Game 5).
+- ~~**Symmetry**~~ — **built.** A half-shape is shown; draw its mirror across a shown axis,
+  scored on how well the drawn half mirrors the given half. See `docs/03` (Game 4).
 - **Scale** — "Draw this shape twice as big." Reuses shape scoring + a size-ratio metric.
 - **Rotate** — "Draw this shape rotated 90°." Shape scoring + orientation metric.
 - **Trace-from-memory** — a polygon flashes for 1s then hides; reproduce it. Adds a memory

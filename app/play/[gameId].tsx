@@ -48,7 +48,7 @@ export default function PlayScreen() {
             <def.Tile size={64} />
           </Box>
           <Text variant="body" color="inkMuted" style={{ textAlign: 'center' }}>
-            {def.tagline}. {def.roundCount} rounds, one stroke each.
+            {def.tagline}. {def.roundCount} rounds, {def.input === 'tap' ? 'one tap each' : 'one stroke each'}.
           </Text>
         </Box>
 
@@ -84,8 +84,9 @@ export default function PlayScreen() {
             How to play
           </Text>
           <Text variant="body" color="inkMuted">
-            Draw in a single motion with one finger. When you lift, the round is scored — and
-            we’ll show you exactly how close you got.
+            {def.input === 'tap'
+              ? 'Tap where you think the centre is. The moment you lift, the round is scored — and we’ll show you exactly how close you got.'
+              : 'Draw in a single motion with one finger. When you lift, the round is scored — and we’ll show you exactly how close you got.'}
           </Text>
         </Card>
 

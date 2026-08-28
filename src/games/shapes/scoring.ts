@@ -10,15 +10,25 @@ import {
   sideLengths,
   coefficientOfVariation,
   resampleClosed,
+  pointToPolygonDist,
   type Vec,
 } from '@/lib/geometry';
 
-export type ShapeKind = 'square' | 'circle' | 'triangle';
+export type ShapeKind = 'square' | 'circle' | 'triangle' | 'pentagon' | 'hexagon';
+
+/** Regular polygons: vertex count + interior angle (n−2)·180/n. Circle is scored separately. */
+const POLY: Record<Exclude<ShapeKind, 'circle'>, { n: number; angle: number }> = {
+  triangle: { n: 3, angle: 60 },
+  square: { n: 4, angle: 90 },
+  pentagon: { n: 5, angle: 108 },
+  hexagon: { n: 6, angle: 120 },
+};
 
 export interface ShapesRound extends BaseRound {
   kind: ShapeKind;
   tolAngleDeg: number;
   tolCV: number;
+  tolEdge: number;
   tolClosure: number;
   tolRoundness: number;
   tolSmooth: number;
@@ -28,6 +38,7 @@ interface ShapesConfig {
   kinds: ShapeKind[];
   tolAngleDeg: number;
   tolCV: number;
+  tolEdge: number;
   tolClosure: number;
   tolRoundness: number;
   tolSmooth: number;
@@ -37,15 +48,17 @@ interface ShapesConfig {
 // scores in the 90s, a rough-but-recognisable one lands mid-range, and a flawless 100
 // takes real precision.
 export const shapesConfig: Record<DifficultyId, ShapesConfig> = {
-  easy: { kinds: ['square', 'circle'], tolAngleDeg: 34, tolCV: 0.38, tolClosure: 0.5, tolRoundness: 0.32, tolSmooth: 1.4 },
-  medium: { kinds: ['square', 'circle', 'triangle'], tolAngleDeg: 24, tolCV: 0.28, tolClosure: 0.38, tolRoundness: 0.24, tolSmooth: 1.1 },
-  hard: { kinds: ['square', 'circle', 'triangle'], tolAngleDeg: 16, tolCV: 0.2, tolClosure: 0.28, tolRoundness: 0.17, tolSmooth: 0.85 },
+  easy: { kinds: ['square', 'circle'], tolAngleDeg: 34, tolCV: 0.38, tolEdge: 0.15, tolClosure: 0.5, tolRoundness: 0.32, tolSmooth: 1.4 },
+  medium: { kinds: ['square', 'circle', 'triangle'], tolAngleDeg: 24, tolCV: 0.28, tolEdge: 0.1, tolClosure: 0.38, tolRoundness: 0.24, tolSmooth: 1.1 },
+  hard: { kinds: ['square', 'circle', 'triangle', 'pentagon', 'hexagon'], tolAngleDeg: 16, tolCV: 0.2, tolEdge: 0.07, tolClosure: 0.28, tolRoundness: 0.17, tolSmooth: 0.85 },
 };
 
 const PROMPT: Record<ShapeKind, string> = {
   square: 'Draw a square',
   circle: 'Draw a circle',
   triangle: 'Draw an equilateral triangle',
+  pentagon: 'Draw a regular pentagon',
+  hexagon: 'Draw a regular hexagon',
 };
 
 export function createShapesRounds(difficulty: DifficultyId, seed?: number): ShapesRound[] {
@@ -59,6 +72,7 @@ export function createShapesRounds(difficulty: DifficultyId, seed?: number): Sha
       prompt: PROMPT[kind],
       tolAngleDeg: cfg.tolAngleDeg,
       tolCV: cfg.tolCV,
+      tolEdge: cfg.tolEdge,
       tolClosure: cfg.tolClosure,
       tolRoundness: cfg.tolRoundness,
       tolSmooth: cfg.tolSmooth,
@@ -93,17 +107,21 @@ function scorePolygon(stroke: Stroke, round: ShapesRound, n: number, targetAngle
   const sideCV = coefficientOfVariation(sides);
   const closeErr = closureRatio(stroke);
 
-  const anglesScore = linearFalloff(meanAngleErr, round.tolAngleDeg);
-  const sidesScore = linearFalloff(sideCV, round.tolCV);
-  const closureScore = linearFalloff(closeErr, round.tolClosure);
+  // Straight edges: how far the drawn stroke bows away from the straight corner-to-corner
+  // outline, normalized by the mean side length. A wavy/rounded polygon deviates a lot even
+  // when its 4 corner points are fine — this is what catches a "bad square with good corners".
+  const meanSide = sides.reduce((a, b) => a + b, 0) / sides.length || 1;
+  const rs = resampleClosed(vecs, 80);
+  const edgeDev = rs.reduce((a, p) => a + pointToPolygonDist(p, corners), 0) / rs.length / meanSide;
 
   return composeScore(
     [
-      metric('angles', n === 4 ? 'Right angles' : 'Equal angles', anglesScore, 0.4),
-      metric('sides', 'Equal sides', sidesScore, 0.35),
-      metric('closure', 'Closure', closureScore, 0.25),
+      metric('angles', n === 4 ? 'Right angles' : 'Equal angles', linearFalloff(meanAngleErr, round.tolAngleDeg), 0.28),
+      metric('sides', 'Equal sides', linearFalloff(sideCV, round.tolCV), 0.22),
+      metric('edges', 'Straight edges', linearFalloff(edgeDev, round.tolEdge), 0.35),
+      metric('closure', 'Closure', linearFalloff(closeErr, round.tolClosure), 0.15),
     ],
-    { meanAngleErrorDeg: meanAngleErr, sideCV, closureRatio: closeErr },
+    { meanAngleErrorDeg: meanAngleErr, sideCV, edgeDeviation: edgeDev, closureRatio: closeErr },
   );
 }
 
@@ -126,6 +144,6 @@ function scoreCircle(stroke: Stroke, round: ShapesRound): RoundScore {
 
 export function scoreShapes(stroke: Stroke, round: ShapesRound, _size: Size): RoundScore {
   if (round.kind === 'circle') return scoreCircle(stroke, round);
-  if (round.kind === 'triangle') return scorePolygon(stroke, round, 3, 60);
-  return scorePolygon(stroke, round, 4, 90);
+  const { n, angle } = POLY[round.kind];
+  return scorePolygon(stroke, round, n, angle);
 }

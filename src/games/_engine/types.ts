@@ -4,6 +4,13 @@ import type { Stroke } from '@/lib/stroke';
 export type DifficultyId = 'easy' | 'medium' | 'hard';
 export type Band = 'great' | 'good' | 'off';
 
+/**
+ * How a round is captured. `stroke` (default) is the one-finger drag every drawing game uses;
+ * `tap` accepts a single tap (or a tiny stroke) — for games where the answer is a point, like
+ * marking a centre. Scoring still receives a `Stroke`; a tap is a one-point stroke.
+ */
+export type InputMode = 'stroke' | 'tap';
+
 export interface Size {
   width: number;
   height: number;
@@ -44,6 +51,9 @@ export interface GameDefinition<TRound extends BaseRound = BaseRound> {
   tagline: string;
   difficulties: DifficultyId[];
   roundCount: number;
+
+  /** How the round is captured. Defaults to 'stroke' when omitted. */
+  input?: InputMode;
 
   /** Vector art for the menu tile. */
   Tile: ComponentType<{ size?: number }>;

@@ -24,7 +24,7 @@ function Reveal({ stroke, round, score, size }: { stroke: Stroke; round: ShapesR
     );
   }
 
-  const n = round.kind === 'triangle' ? 3 : 4;
+  const n = round.kind === 'triangle' ? 3 : round.kind === 'pentagon' ? 5 : round.kind === 'hexagon' ? 6 : 4;
   const corners = detectCorners(vecs, n);
   const pts = corners.map((c) => `${c.x},${c.y}`).join(' ');
   const closed = corners.length ? `${pts} ${corners[0].x},${corners[0].y}` : '';

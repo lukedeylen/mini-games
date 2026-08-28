@@ -34,9 +34,13 @@ function GameRun<TRound extends BaseRound>({
   const theme = useAppTheme();
   const { width, height } = useWindowDimensions();
   const size = Math.max(200, Math.min(width - 48, height * 0.42, 400));
-  const trayHeight = Math.round(height * 0.58);
   const session = useGameSession(def, difficulty, undefined);
   const [peeking, setPeeking] = useState(false);
+
+  // Give the tray enough height for its content so no metric bar clips. Grows with the
+  // number of criteria (2 → compact, 3–4 → taller); the tray still scrolls as a fallback.
+  const metricCount = session.lastScore?.metrics.length ?? 2;
+  const trayHeight = Math.round(height * (metricCount >= 4 ? 0.7 : metricCount === 3 ? 0.64 : 0.56));
 
   const handleNext = () => {
     setPeeking(false);
@@ -81,6 +85,7 @@ function GameRun<TRound extends BaseRound>({
               key={`round-${session.index}`}
               size={size}
               capturing={session.phase === 'draw'}
+              mode={def.input}
               reference={<def.Reference round={session.round} size={{ width: size, height: size }} />}
               overlay={
                 isReveal && session.lastStroke && score ? (
@@ -110,7 +115,7 @@ function GameRun<TRound extends BaseRound>({
 
           {!isReveal ? (
             <Text variant="label" color="inkMuted" style={{ textAlign: 'center', marginTop: theme.spacing.md }}>
-              Draw in one stroke
+              {def.input === 'tap' ? 'Tap the spot' : 'Draw in one stroke'}
             </Text>
           ) : null}
         </Box>
@@ -123,8 +128,8 @@ function GameRun<TRound extends BaseRound>({
             nextLabel={nextLabel}
             height={trayHeight}
           >
-            <ScoreDial score={score.total} band={score.band} resetKey={`round-${session.index}`} />
-            <Text variant="title" color="ink" style={{ marginVertical: theme.spacing.sm }}>
+            <ScoreDial score={score.total} band={score.band} size={140} resetKey={`round-${session.index}`} />
+            <Text variant="title" color="ink" style={{ marginTop: theme.spacing.xs, marginBottom: theme.spacing.sm }}>
               {bandWord(score.total)}
             </Text>
             <MetricBars metrics={score.metrics} resetKey={`round-${session.index}`} />

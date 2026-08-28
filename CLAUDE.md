@@ -107,9 +107,13 @@ swap-points the docs call out.
 - **Tests:** run via `ts-jest` in a node environment (`npm test`) because the pure
   scoring/geometry code needs no RN runtime, and it sidesteps a jest-30 vs jest-expo mocker
   version clash. Component render tests can adopt `jest-expo` later once versions align.
-- **Square scoring:** ships with Right angles + Equal sides + Closure. The "straight edges"
-  metric from docs/03 is a planned addition (add it as a 4th metric; weights are in
+- **Polygon scoring:** Right angles + Equal sides + **Straight edges** + Closure. The
+  straight-edges metric (mean distance of the stroke from the straight corner-to-corner
+  outline) is what stops a bowed shape with good corners from over-scoring. Hard mode also
+  includes pentagon + hexagon (the N-gon scoring generalises via `POLY` in
   `games/shapes/scoring.ts`).
+- **Canvas:** no background grid — it was removed from every game because it helped players
+  judge angles and straight edges too much. The drawing surface is a plain card.
 - **Divide reveal:** shows the two-tint area split + live percentages. The balance-beam
   seesaw from docs/03 is the next polish step.
 - **Install:** use `npm install --legacy-peer-deps` (jest toolchain peer ranges).
