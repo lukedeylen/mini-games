@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
-import { ScrollView, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { Box, Text } from '@/theme';
 import { Header } from '@/components/layout/Header';
-import { Button } from '@/components/primitives/Button';
-import { Card } from '@/components/primitives/Card';
 import { DrawingSurface } from '@/components/game/DrawingSurface';
 import { RoundPips } from '@/components/game/RoundPips';
 import { ScoreDial } from '@/components/feedback/ScoreDial';
 import { MetricBars } from '@/components/feedback/MetricBars';
-import { bandWord } from '@/components/feedback/bands';
+import { RevealTray } from '@/components/feedback/RevealTray';
+import { bandWord, bandColor } from '@/components/feedback/bands';
 import { ResultsView } from '@/components/game/ResultsView';
+import { useAppTheme } from '@/theme';
 import { useGameSession } from './useGameSession';
 import type { GameDefinition, BaseRound, DifficultyId } from './types';
 
@@ -31,9 +31,17 @@ function GameRun<TRound extends BaseRound>({
   onExit,
   onReplay,
 }: Props<TRound> & { onReplay: () => void }) {
+  const theme = useAppTheme();
   const { width, height } = useWindowDimensions();
-  const size = Math.max(220, Math.min(width - 48, height * 0.46, 420));
+  const size = Math.max(200, Math.min(width - 48, height * 0.42, 400));
+  const trayHeight = Math.round(height * 0.58);
   const session = useGameSession(def, difficulty, undefined);
+  const [peeking, setPeeking] = useState(false);
+
+  const handleNext = () => {
+    setPeeking(false);
+    session.next();
+  };
 
   if (session.phase === 'done') {
     return (
@@ -54,58 +62,75 @@ function GameRun<TRound extends BaseRound>({
 
   const isReveal = session.phase === 'reveal';
   const nextLabel = session.index < def.roundCount - 1 ? 'Next round' : 'See results';
+  const score = session.lastScore;
 
   return (
     <Box flex={1}>
       <Header title={def.title} onClose={onExit} />
       <RoundPips total={def.roundCount} current={session.index} />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-        <def.Prompt round={session.round} />
-
-        <Box alignItems="center" marginVertical="md">
-          <DrawingSurface
-            key={`round-${session.index}`}
-            size={size}
-            capturing={session.phase === 'draw'}
-            reference={<def.Reference round={session.round} size={{ width: size, height: size }} />}
-            overlay={
-              isReveal && session.lastStroke && session.lastScore ? (
-                <def.Reveal
-                  stroke={session.lastStroke}
-                  round={session.round}
-                  score={session.lastScore}
-                  size={{ width: size, height: size }}
-                />
-              ) : undefined
-            }
-            onStrokeComplete={(stroke) => session.submit(stroke, { width: size, height: size })}
-          />
+      {/* Content area — relative so the reveal tray can anchor to its bottom */}
+      <Box flex={1}>
+        <Box paddingTop="sm" alignItems="center">
+          <def.Prompt round={session.round} />
         </Box>
 
-        {!isReveal ? (
-          <Text variant="label" color="inkMuted" style={{ textAlign: 'center' }}>
-            Draw in one stroke
-          </Text>
-        ) : null}
-
-        {isReveal && session.lastScore ? (
-          <Card gap="md" alignItems="center">
-            <ScoreDial
-              score={session.lastScore.total}
-              band={session.lastScore.band}
-              resetKey={`round-${session.index}`}
+        <Box alignItems="center" marginTop="md">
+          <Box>
+            <DrawingSurface
+              key={`round-${session.index}`}
+              size={size}
+              capturing={session.phase === 'draw'}
+              reference={<def.Reference round={session.round} size={{ width: size, height: size }} />}
+              overlay={
+                isReveal && session.lastStroke && score ? (
+                  <def.Reveal stroke={session.lastStroke} round={session.round} score={score} size={{ width: size, height: size }} />
+                ) : undefined
+              }
+              onStrokeComplete={(stroke) => session.submit(stroke, { width: size, height: size })}
             />
-            <Text variant="title" color="ink">
-              {bandWord(session.lastScore.total)}
+
+            {/* Score chip shown on the drawing while peeking (tray lowered) */}
+            {isReveal && peeking && score ? (
+              <Box
+                style={{ position: 'absolute', top: 8, right: 8 }}
+                backgroundColor="surface"
+                borderRadius="pill"
+                paddingHorizontal="md"
+                paddingVertical="xs"
+                borderWidth={2}
+                borderColor="hairline"
+              >
+                <Text style={{ fontFamily: theme.fonts.display, fontSize: 20, color: bandColor(score.band, theme.colors) }}>
+                  {score.total}
+                </Text>
+              </Box>
+            ) : null}
+          </Box>
+
+          {!isReveal ? (
+            <Text variant="label" color="inkMuted" style={{ textAlign: 'center', marginTop: theme.spacing.md }}>
+              Draw in one stroke
             </Text>
-            <MetricBars metrics={session.lastScore.metrics} resetKey={`round-${session.index}`} />
-            <Box width="100%" marginTop="sm">
-              <Button label={nextLabel} onPress={session.next} variant="primary" />
-            </Box>
-          </Card>
+          ) : null}
+        </Box>
+
+        {isReveal && score ? (
+          <RevealTray
+            peeking={peeking}
+            onTogglePeek={() => setPeeking((p) => !p)}
+            onNext={handleNext}
+            nextLabel={nextLabel}
+            height={trayHeight}
+          >
+            <ScoreDial score={score.total} band={score.band} resetKey={`round-${session.index}`} />
+            <Text variant="title" color="ink" style={{ marginVertical: theme.spacing.sm }}>
+              {bandWord(score.total)}
+            </Text>
+            <MetricBars metrics={score.metrics} resetKey={`round-${session.index}`} />
+          </RevealTray>
         ) : null}
-      </ScrollView>
+      </Box>
     </Box>
   );
 }

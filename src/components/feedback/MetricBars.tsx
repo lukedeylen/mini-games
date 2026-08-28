@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Text, useAppTheme } from '@/theme';
 import type { ScoreMetric } from '@/games/_engine/types';
 import { useProgress } from './useProgress';
+import { useReducedMotion } from './useReducedMotion';
 
 interface Props {
   metrics: ScoreMetric[];
@@ -11,7 +12,8 @@ interface Props {
 /** The "show the maths" breakdown: labelled 0–100 bars that fill in a stagger. */
 export function MetricBars({ metrics, resetKey }: Props) {
   const theme = useAppTheme();
-  const p = useProgress(theme.motion.duration.reveal, resetKey ?? metrics);
+  const reduced = useReducedMotion();
+  const p = useProgress(reduced ? 0 : theme.motion.duration.reveal, resetKey ?? metrics);
 
   return (
     <Box gap="sm" width="100%">

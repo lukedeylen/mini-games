@@ -3,6 +3,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Box, Text, useAppTheme } from '@/theme';
 import type { Band } from '@/games/_engine/types';
 import { useProgress } from './useProgress';
+import { useReducedMotion } from './useReducedMotion';
 import { bandColor } from './bands';
 
 interface Props {
@@ -15,7 +16,8 @@ interface Props {
 /** Animated ring that fills to the score, with a count-up numeral in Space Grotesk. */
 export function ScoreDial({ score, band, size = 160, resetKey = score }: Props) {
   const theme = useAppTheme();
-  const p = useProgress(theme.motion.duration.reveal, resetKey);
+  const reduced = useReducedMotion();
+  const p = useProgress(reduced ? 0 : theme.motion.duration.reveal, resetKey);
   const shown = Math.round(score * p);
   const stroke = 12;
   const r = (size - stroke) / 2;
