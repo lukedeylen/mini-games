@@ -1,5 +1,5 @@
 import type { BaseRound, DifficultyId, RoundScore, Size } from '@/games/_engine/types';
-import { composeScore, gaussianFalloff, metric } from '@/games/_engine/scoring';
+import { composeScore, linearFalloff, metric } from '@/games/_engine/scoring';
 import { toVecs, type Stroke } from '@/lib/stroke';
 import { fitLine, straightness, areaSplitByLine } from '@/lib/geometry';
 import {
@@ -13,20 +13,24 @@ import { pickNoRepeat } from '@/games/_engine/select';
 
 export interface DivideRound extends BaseRound {
   shape: ShapePolygon;
-  sigmaBalance: number;
-  sigmaStraight: number;
+  tolBalance: number;
+  tolStraight: number;
 }
 
 interface DivideConfig {
   pool: 'regular' | 'familiar' | 'random';
-  sigmaBalance: number;
-  sigmaStraight: number;
+  tolBalance: number;
+  tolStraight: number;
 }
 
+// Linear falloff tolerances (imbalance / straightness error at which a metric hits 0).
+// imbalance = |A_left − A_right| / total, so 46/54 = 0.08. With medium tolBalance 0.32 that
+// scores ~75 (a decent cut, no longer punished), while a perfect 50/50 needs near-zero
+// imbalance to reach 100. Gradation stays even between good and mediocre cuts.
 export const divideConfig: Record<DifficultyId, DivideConfig> = {
-  easy: { pool: 'regular', sigmaBalance: 0.14, sigmaStraight: 0.3 },
-  medium: { pool: 'familiar', sigmaBalance: 0.1, sigmaStraight: 0.24 },
-  hard: { pool: 'random', sigmaBalance: 0.07, sigmaStraight: 0.2 },
+  easy: { pool: 'regular', tolBalance: 0.4, tolStraight: 0.7 },
+  medium: { pool: 'familiar', tolBalance: 0.32, tolStraight: 0.55 },
+  hard: { pool: 'random', tolBalance: 0.24, tolStraight: 0.45 },
 };
 
 export function createDivideRounds(difficulty: DifficultyId, seed?: number): DivideRound[] {
@@ -44,8 +48,8 @@ export function createDivideRounds(difficulty: DifficultyId, seed?: number): Div
       index,
       shape,
       prompt: 'Cut this shape into two equal halves',
-      sigmaBalance: cfg.sigmaBalance,
-      sigmaStraight: cfg.sigmaStraight,
+      tolBalance: cfg.tolBalance,
+      tolStraight: cfg.tolStraight,
     };
   });
 }
@@ -56,9 +60,9 @@ export function scoreDivide(stroke: Stroke, round: DivideRound, size: Size): Rou
   const line = fitLine(vecs);
   const split = areaSplitByLine(poly, line);
 
-  const balanceScore = gaussianFalloff(split.imbalance, round.sigmaBalance);
+  const balanceScore = linearFalloff(split.imbalance, round.tolBalance);
   const straight = straightness(vecs);
-  const straightScore = gaussianFalloff(1 - straight, round.sigmaStraight);
+  const straightScore = linearFalloff(1 - straight, round.tolStraight);
 
   const total = split.total || 1;
   return composeScore(

@@ -24,11 +24,15 @@ reference, the pure `score()`, and the reveal overlay. This is the reusability c
 
 We reuse the same building blocks so scores *feel* consistent across games:
 
-- **Tolerance falloff** — turn an error into 0–100 with a smooth, forgiving-then-steep
-  curve. We use a Gaussian-style falloff: `score = 100 * exp(-(error/σ)²)`, where `σ`
-  (the "sigma") comes from difficulty. Small errors barely cost you; large ones fall away
-  fast. (Linear falloff `100*(1 - error/tolerance)` is the simpler alternative; Gaussian
-  feels nicer because near-perfect stays near-100.)
+- **Tolerance falloff** — turn an error into 0–100. We use a **linear falloff**:
+  `score = 100 * (1 − error/tol)` (clamped to 0), where `tol` (the error at which the metric
+  hits 0) comes from difficulty. This was a deliberate switch from a Gaussian curve: Gaussian
+  is *flat at the top* (so being 1–2° off still scored ~100 — perfect wasn't earned) and then
+  falls off a cliff with a *compressed tail* (so a decent-but-imperfect attempt was punished
+  and clearly-different results scored almost the same). Linear has a real slope from the very
+  top — so 100 demands a near-flawless stroke — and grades **evenly** through the middle, so a
+  good attempt is rewarded and you can feel the gap between good, okay, and poor. Example
+  (medium `tolAngleDeg` 20): 2° ≈ 92, 5° ≈ 81, 10° ≈ 63.
 - **Weighted composite** — `total = Σ(metricᵢ × weightᵢ)`, weights sum to 1, defined per
   prompt. Every metric is 0–100 so the composite is too.
 - **Bands** — `great ≥ 90`, `good 60–89`, `off < 60`. Drives the feedback colour + word.
@@ -71,7 +75,7 @@ All geometry helpers (`fitLine`, `fitCircle`, `detectCorners`, `polygonAngles`, 
 
 | Metric | What it measures | How | Weight (parallel/perp) |
 | --- | --- | --- | --- |
-| **Angle** | How close to the target angle | Gaussian falloff on angular error (σ from difficulty) | **0.75** |
+| **Angle** | How close to the target angle | Linear falloff on angular error (tol from difficulty) | **0.75** |
 | **Straightness** | How straight your drag was | Mean perpendicular distance of points from the fit line ÷ line length → falloff | **0.25** |
 
 (For placement-sensitive prompts we'd add a **Position** metric — not needed for
@@ -178,7 +182,7 @@ than a drawing.
 
 | Metric | Measures | How | Weight |
 | --- | --- | --- | --- |
-| **Balance** | Are the two halves equal? | Gaussian falloff on balance error (σ from difficulty). | **0.85** |
+| **Balance** | Are the two halves equal? | Linear falloff on balance error (tol from difficulty). | **0.85** |
 | **Straightness** | A clean, confident cut | Mean perpendicular distance of points from the fit line ÷ length → falloff. | **0.15** |
 
 `total = 0.85·balance + 0.15·straightness`. Cut **orientation and position are free** — any
@@ -225,7 +229,7 @@ code, different knobs. General shape:
 ```ts
 interface Difficulty {
   id: 'easy' | 'medium' | 'hard';
-  sigma: Record<string, number>;   // falloff width per metric (smaller = stricter)
+  tol: Record<string, number>;     // linear-falloff tolerance per metric (smaller = stricter)
   prompts: string[];               // which prompts are in the pool
   showGuide?: boolean;             // faint helper outline / target zone
   targetSize?: 'any' | 'fixed';    // must you match a size?
@@ -258,16 +262,18 @@ interface Difficulty {
 | Extras | often symmetric → gentle | recognition helps | no symmetry to lean on |
 
 **Design rule:** a metric's *weights* stay the same across difficulties (so the *meaning* of
-a good square is constant); only the **σ tolerances** and the **prompt pool** change. This
+a good square is constant); only the **`tol` tolerances** and the **prompt pool** change. This
 keeps scores comparable and the game learnable.
 
 ---
 
 ## Scoring feel — deliberate choices (open to challenge)
 
-- **Gaussian falloff over linear:** rewards the pursuit of perfection — 95→99 is a visible,
-  earnable gain, which is what makes it daily-able. If playtests say it feels too generous
-  near the top, tighten σ; if too punishing, widen it. Weights + σ are the tuning surface.
+- **Linear falloff over Gaussian:** perfect must be *earned* (a real slope from the top, no
+  free plateau) and the mid-range grades evenly (no compressed tail crushing decent attempts).
+  If playtests say a tier feels too generous, lower its `tol`; too punishing, raise it. Weights
+  + `tol` are the tuning surface. (A Gaussian version remains in `_engine/scoring.ts` if we ever
+  want a per-metric curve experiment.)
 - **Composite of transparent sub-scores, not one opaque metric:** the breakdown *is* the
   entertainment and the coaching ("your sides were uneven"), and it future-proofs analytics.
 - **Raw stroke stored:** lets us re-score after tuning without re-collecting play data, and

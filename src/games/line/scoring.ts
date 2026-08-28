@@ -1,5 +1,5 @@
 import type { BaseRound, DifficultyId, RoundScore, Size } from '@/games/_engine/types';
-import { composeScore, gaussianFalloff, metric } from '@/games/_engine/scoring';
+import { composeScore, linearFalloff, metric } from '@/games/_engine/scoring';
 import { toVecs, type Stroke } from '@/lib/stroke';
 import { fitLine, straightness, angleDiffMod180, toDegrees, toRadians, dist } from '@/lib/geometry';
 import { pickNoRepeat } from '@/games/_engine/select';
@@ -23,20 +23,23 @@ export interface LineRound extends BaseRound {
   // 'angle' kind only:
   vertex?: { x: number; y: number }; // normalized vertex the ray opens from
   angleAboveDeg?: number; // desired angle above the horizontal guide
-  sigmaAngleDeg: number;
-  sigmaStraight: number;
+  tolAngleDeg: number;
+  tolStraight: number;
 }
 
 interface LineConfig {
   kinds: LineKind[];
-  sigmaAngleDeg: number;
-  sigmaStraight: number;
+  tolAngleDeg: number;
+  tolStraight: number;
 }
 
+// Linear falloff tolerances = the error at which a metric hits 0. Scores fall evenly from
+// 100, so perfect must be near-flawless and the mid-range stays well graded. e.g. medium
+// tolAngleDeg 20 → 2° off ≈ 90, 5° ≈ 75, 10° ≈ 50.
 export const lineConfig: Record<DifficultyId, LineConfig> = {
-  easy: { kinds: ['parallel', 'horizontal', 'vertical'], sigmaAngleDeg: 22, sigmaStraight: 0.28 },
-  medium: { kinds: ['parallel', 'perpendicular', 'angle'], sigmaAngleDeg: 14, sigmaStraight: 0.22 },
-  hard: { kinds: ['perpendicular', 'angle'], sigmaAngleDeg: 8, sigmaStraight: 0.16 },
+  easy: { kinds: ['parallel', 'horizontal', 'vertical'], tolAngleDeg: 30, tolStraight: 0.7 },
+  medium: { kinds: ['parallel', 'perpendicular', 'angle'], tolAngleDeg: 20, tolStraight: 0.55 },
+  hard: { kinds: ['perpendicular', 'angle'], tolAngleDeg: 12, tolStraight: 0.45 },
 };
 
 // Acute angles keep the ray inside the canvas given the left-anchored vertex.
@@ -96,8 +99,8 @@ export function createLineRounds(difficulty: DifficultyId, seed?: number): LineR
       showReference,
       vertex,
       angleAboveDeg,
-      sigmaAngleDeg: cfg.sigmaAngleDeg,
-      sigmaStraight: cfg.sigmaStraight,
+      tolAngleDeg: cfg.tolAngleDeg,
+      tolStraight: cfg.tolStraight,
       prompt: promptFor(kind, targetDeg || toDegrees(targetAngleRad)),
     };
   });
@@ -126,8 +129,8 @@ function scoreAngleRound(stroke: Stroke, round: LineRound, size: Size): RoundSco
 
   return composeScore(
     [
-      metric('angle', 'Angle', gaussianFalloff(angleErrDeg, round.sigmaAngleDeg), 0.75),
-      metric('straightness', 'Straightness', gaussianFalloff(1 - straight, round.sigmaStraight), 0.25),
+      metric('angle', 'Angle', linearFalloff(angleErrDeg, round.tolAngleDeg), 0.75),
+      metric('straightness', 'Straightness', linearFalloff(1 - straight, round.tolStraight), 0.25),
     ],
     {
       angleErrorDeg: angleErrDeg,
@@ -150,8 +153,8 @@ export function scoreLine(stroke: Stroke, round: LineRound, size: Size): RoundSc
 
   return composeScore(
     [
-      metric('angle', 'Angle', gaussianFalloff(angleErrDeg, round.sigmaAngleDeg), 0.75),
-      metric('straightness', 'Straightness', gaussianFalloff(1 - straight, round.sigmaStraight), 0.25),
+      metric('angle', 'Angle', linearFalloff(angleErrDeg, round.tolAngleDeg), 0.75),
+      metric('straightness', 'Straightness', linearFalloff(1 - straight, round.tolStraight), 0.25),
     ],
     {
       angleErrorDeg: angleErrDeg,

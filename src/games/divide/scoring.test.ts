@@ -14,9 +14,13 @@ const round: DivideRound = {
   index: 0,
   shape: square,
   prompt: '',
-  sigmaBalance: 0.14,
-  sigmaStraight: 0.3,
+  tolBalance: 0.32, // medium
+  tolStraight: 0.55,
 };
+
+// Square spans x≈[49.7, 250.3] at size 300; a vertical cut at x splits it by area.
+// x=142 ≈ 46/54, x=130 ≈ 40/60, x=147 ≈ 48/52.
+const cutFor = (x: number): Stroke => vStroke(x);
 
 describe('scoreDivide', () => {
   it('scores a centered vertical cut of a square highly', () => {
@@ -35,6 +39,27 @@ describe('scoreDivide', () => {
     const { detail } = scoreDivide(vStroke(150), round, size);
     expect(detail.positivePct).toBeGreaterThan(45);
     expect(detail.positivePct).toBeLessThan(55);
+  });
+});
+
+describe('scoreDivide — balanced feel (linear falloff)', () => {
+  it('rewards a 46/54 cut with a decent score, not a harsh one', () => {
+    const s = scoreDivide(cutFor(142), round, size);
+    expect(s.detail.imbalance).toBeGreaterThan(0.06);
+    expect(s.detail.imbalance).toBeLessThan(0.1); // ~46/54
+    expect(s.total).toBeGreaterThan(65); // decent — the old curve gave ~30
+    expect(s.total).toBeLessThan(90); // but not a giveaway
+  });
+
+  it('grades evenly — a 46/54 clearly beats a 40/60', () => {
+    const near = scoreDivide(cutFor(142), round, size).total; // ~46/54
+    const far = scoreDivide(cutFor(130), round, size).total; // ~40/60
+    expect(near).toBeGreaterThan(far + 15); // no compression between good and mediocre
+  });
+
+  it('reserves ~100 for a near-perfect cut', () => {
+    const almost = scoreDivide(cutFor(147), round, size).total; // ~48/52
+    expect(almost).toBeGreaterThan(scoreDivide(cutFor(142), round, size).total);
   });
 });
 

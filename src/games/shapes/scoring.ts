@@ -1,5 +1,5 @@
 import type { BaseRound, DifficultyId, RoundScore, Size } from '@/games/_engine/types';
-import { composeScore, gaussianFalloff, metric } from '@/games/_engine/scoring';
+import { composeScore, linearFalloff, metric } from '@/games/_engine/scoring';
 import { pickNoRepeat } from '@/games/_engine/select';
 import { toVecs, closureRatio, type Stroke } from '@/lib/stroke';
 import {
@@ -17,26 +17,29 @@ export type ShapeKind = 'square' | 'circle' | 'triangle';
 
 export interface ShapesRound extends BaseRound {
   kind: ShapeKind;
-  sigmaAngleDeg: number;
-  sigmaCV: number;
-  sigmaClosure: number;
-  sigmaRoundness: number;
-  sigmaSmooth: number;
+  tolAngleDeg: number;
+  tolCV: number;
+  tolClosure: number;
+  tolRoundness: number;
+  tolSmooth: number;
 }
 
 interface ShapesConfig {
   kinds: ShapeKind[];
-  sigmaAngleDeg: number;
-  sigmaCV: number;
-  sigmaClosure: number;
-  sigmaRoundness: number;
-  sigmaSmooth: number;
+  tolAngleDeg: number;
+  tolCV: number;
+  tolClosure: number;
+  tolRoundness: number;
+  tolSmooth: number;
 }
 
+// Linear falloff tolerances (error at which a metric hits 0). Chosen so a clean shape
+// scores in the 90s, a rough-but-recognisable one lands mid-range, and a flawless 100
+// takes real precision.
 export const shapesConfig: Record<DifficultyId, ShapesConfig> = {
-  easy: { kinds: ['square', 'circle'], sigmaAngleDeg: 18, sigmaCV: 0.22, sigmaClosure: 0.18, sigmaRoundness: 0.14, sigmaSmooth: 0.5 },
-  medium: { kinds: ['square', 'circle', 'triangle'], sigmaAngleDeg: 12, sigmaCV: 0.16, sigmaClosure: 0.14, sigmaRoundness: 0.1, sigmaSmooth: 0.4 },
-  hard: { kinds: ['square', 'circle', 'triangle'], sigmaAngleDeg: 8, sigmaCV: 0.11, sigmaClosure: 0.1, sigmaRoundness: 0.07, sigmaSmooth: 0.3 },
+  easy: { kinds: ['square', 'circle'], tolAngleDeg: 34, tolCV: 0.38, tolClosure: 0.5, tolRoundness: 0.32, tolSmooth: 1.4 },
+  medium: { kinds: ['square', 'circle', 'triangle'], tolAngleDeg: 24, tolCV: 0.28, tolClosure: 0.38, tolRoundness: 0.24, tolSmooth: 1.1 },
+  hard: { kinds: ['square', 'circle', 'triangle'], tolAngleDeg: 16, tolCV: 0.2, tolClosure: 0.28, tolRoundness: 0.17, tolSmooth: 0.85 },
 };
 
 const PROMPT: Record<ShapeKind, string> = {
@@ -54,11 +57,11 @@ export function createShapesRounds(difficulty: DifficultyId, seed?: number): Sha
       index,
       kind,
       prompt: PROMPT[kind],
-      sigmaAngleDeg: cfg.sigmaAngleDeg,
-      sigmaCV: cfg.sigmaCV,
-      sigmaClosure: cfg.sigmaClosure,
-      sigmaRoundness: cfg.sigmaRoundness,
-      sigmaSmooth: cfg.sigmaSmooth,
+      tolAngleDeg: cfg.tolAngleDeg,
+      tolCV: cfg.tolCV,
+      tolClosure: cfg.tolClosure,
+      tolRoundness: cfg.tolRoundness,
+      tolSmooth: cfg.tolSmooth,
     };
   });
 }
@@ -90,9 +93,9 @@ function scorePolygon(stroke: Stroke, round: ShapesRound, n: number, targetAngle
   const sideCV = coefficientOfVariation(sides);
   const closeErr = closureRatio(stroke);
 
-  const anglesScore = gaussianFalloff(meanAngleErr, round.sigmaAngleDeg);
-  const sidesScore = gaussianFalloff(sideCV, round.sigmaCV);
-  const closureScore = gaussianFalloff(closeErr, round.sigmaClosure);
+  const anglesScore = linearFalloff(meanAngleErr, round.tolAngleDeg);
+  const sidesScore = linearFalloff(sideCV, round.tolCV);
+  const closureScore = linearFalloff(closeErr, round.tolClosure);
 
   return composeScore(
     [
@@ -113,9 +116,9 @@ function scoreCircle(stroke: Stroke, round: ShapesRound): RoundScore {
 
   return composeScore(
     [
-      metric('roundness', 'Roundness', gaussianFalloff(cv, round.sigmaRoundness), 0.6),
-      metric('closure', 'Closure', gaussianFalloff(closeErr, round.sigmaClosure), 0.2),
-      metric('smoothness', 'Smoothness', gaussianFalloff(smooth, round.sigmaSmooth), 0.2),
+      metric('roundness', 'Roundness', linearFalloff(cv, round.tolRoundness), 0.6),
+      metric('closure', 'Closure', linearFalloff(closeErr, round.tolClosure), 0.2),
+      metric('smoothness', 'Smoothness', linearFalloff(smooth, round.tolSmooth), 0.2),
     ],
     { radialCV: cv, closureRatio: closeErr, smoothnessCV: smooth },
   );

@@ -22,10 +22,17 @@ const baseRound: LineRound = {
   refAngleRad: 0,
   targetAngleRad: 0,
   showReference: true,
-  sigmaAngleDeg: 14,
-  sigmaStraight: 0.22,
+  tolAngleDeg: 20, // medium
+  tolStraight: 0.55,
   prompt: '',
 };
+
+// A perfectly straight line stroke through the centre at `deg` degrees off horizontal.
+function angledLine(deg: number): Stroke {
+  const r = 130;
+  const rad = toRadians(deg);
+  return lineStroke(150 - r * Math.cos(rad), 150 + r * Math.sin(rad), 150 + r * Math.cos(rad), 150 - r * Math.sin(rad));
+}
 
 describe('scoreLine', () => {
   it('scores a clean parallel (horizontal) line highly', () => {
@@ -47,6 +54,26 @@ describe('scoreLine', () => {
   });
 });
 
+describe('scoreLine — earned feel (linear falloff)', () => {
+  it('gives a flawless line 100', () => {
+    expect(scoreLine(angledLine(0), baseRound, size).total).toBe(100);
+  });
+
+  it('does NOT hand out ~100 for a couple of degrees off — it must be earned', () => {
+    const two = scoreLine(angledLine(2), baseRound, size).total;
+    expect(two).toBeLessThanOrEqual(94); // clearly not perfect
+    expect(two).toBeGreaterThanOrEqual(86); // but still a strong score
+  });
+
+  it('degrades smoothly and readably through the mid-range', () => {
+    const five = scoreLine(angledLine(5), baseRound, size).total;
+    const ten = scoreLine(angledLine(10), baseRound, size).total;
+    expect(five).toBeGreaterThan(ten); // even gradation, no compression
+    expect(ten).toBeGreaterThan(45);
+    expect(five).toBeLessThan(90);
+  });
+});
+
 describe('scoreLine — angle kind (vertex-anchored, direction-independent)', () => {
   const angleRound: LineRound = {
     index: 0,
@@ -56,8 +83,8 @@ describe('scoreLine — angle kind (vertex-anchored, direction-independent)', ()
     showReference: true,
     vertex: { x: 0.2, y: 0.8 }, // → (60, 240) at size 300
     angleAboveDeg: 45,
-    sigmaAngleDeg: 14,
-    sigmaStraight: 0.22,
+    tolAngleDeg: 14,
+    tolStraight: 0.22,
     prompt: '',
   };
   // Vertex at (60,240). A 45°-above ray goes up-and-to-the-right.
