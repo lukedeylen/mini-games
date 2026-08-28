@@ -89,3 +89,27 @@ app/ (routes)  →  src/components  →  src/games  →  src/games/_engine + src
 Optimise for: (1) the player's feel, (2) cohesion across games, (3) portability,
 (4) future save/accounts. In that order. Ask before adding surface area (new screens,
 new dependencies, new tokens categories).
+
+## Phase 1 implementation notes (where the code intentionally differs from the plan)
+
+The harness docs describe the target architecture. A few pragmatic choices were made for the
+first working, web-verified build. None change the contracts; all are isolated behind the
+swap-points the docs call out.
+
+- **Rendering + input:** `DrawingSurface` v1 draws with `react-native-svg` and captures the
+  stroke with React Native's touch responder (portable, zero extra deps). `@shopify/react-
+  native-skia`, `react-native-gesture-handler`, and `react-native-reanimated` are installed
+  for the richer future version — swap them in *inside* `DrawingSurface`/the reveal only.
+  Game logic never imports any renderer (still true).
+- **Reveal animation:** driven by a small RAF-based `useProgress` hook rather than Reanimated
+  for now — reliable on web + native, honours reduced-motion by design. Reanimated can take
+  over later without touching scoring.
+- **Tests:** run via `ts-jest` in a node environment (`npm test`) because the pure
+  scoring/geometry code needs no RN runtime, and it sidesteps a jest-30 vs jest-expo mocker
+  version clash. Component render tests can adopt `jest-expo` later once versions align.
+- **Square scoring:** ships with Right angles + Equal sides + Closure. The "straight edges"
+  metric from docs/03 is a planned addition (add it as a 4th metric; weights are in
+  `games/shapes/scoring.ts`).
+- **Divide reveal:** shows the two-tint area split + live percentages. The balance-beam
+  seesaw from docs/03 is the next polish step.
+- **Install:** use `npm install --legacy-peer-deps` (jest toolchain peer ranges).

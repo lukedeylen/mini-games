@@ -9,9 +9,22 @@ ports to native iOS/Android with minimal rewrite.
 
 ## Status
 
-**Phase 0 — Harness.** This repo currently contains the design + technical harness (the
-docs below). No app code has been scaffolded yet. The docs are the source of truth that
-keeps every game cohesive as the platform grows.
+**Phase 1 — Playable.** The Expo app is scaffolded and the three launch games are built and
+working. Verified in CI-style checks: `tsc` is clean, all scoring/geometry unit tests pass,
+and the web production build succeeds. The docs below remain the source of truth for how the
+platform fits together.
+
+## Running it
+
+```bash
+npm install --legacy-peer-deps   # the flag keeps the jest/ts-jest dev tooling happy
+npm run web                      # open the app in a browser (best tested with device emulation / a phone)
+npm test                         # scoring + geometry unit tests
+npm run typecheck                # tsc --noEmit
+```
+
+Tip: try it in your browser's device toolbar (or on your phone) — it's a touch-first app, so
+a mouse works but the feel is designed for a finger.
 
 ## Where to start
 

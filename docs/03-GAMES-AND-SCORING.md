@@ -55,8 +55,15 @@ All geometry helpers (`fitLine`, `fitCircle`, `detectCorners`, `polygonAngles`, 
 2. **Compute the target angle θ_target** from the prompt:
    - *Parallel* → θ_target = θ_reference
    - *Perpendicular* → θ_target = θ_reference ± 90°
-   - *Fixed angle (45°, etc.)* → the literal angle
    - *Match angle* → θ_reference
+
+   **Fixed-angle rounds work differently** (they need a defined vertex + up-direction, or
+   "45°" is ambiguous — and screen-Y points *down*, which otherwise flips the intuitive
+   sense). We show a horizontal **guide with a vertex dot** at its left end and ask for a ray
+   opening *N° above the guide*. The player's ray direction is taken from the vertex to the
+   stroke endpoint **farthest from it**, so scoring is independent of which way they dragged;
+   we then compare the angle-above-the-guide to the target. This is the fix for the
+   "only works drawn right-to-left" bug.
 3. **Angular error** = the smallest difference between θ_user and θ_target, taken **mod
    180°** (a line has no direction — drawing it "backwards" is fine).
 

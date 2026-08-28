@@ -1,0 +1,61 @@
+import type { ComponentType } from 'react';
+import type { Stroke } from '@/lib/stroke';
+
+export type DifficultyId = 'easy' | 'medium' | 'hard';
+export type Band = 'great' | 'good' | 'off';
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/** One weighted sub-score shown in the reveal breakdown. */
+export interface ScoreMetric {
+  key: string;
+  label: string;
+  value: number; // 0–100
+  weight: number; // 0–1, weights across a score sum to 1
+}
+
+/** The complete result of scoring one round — total plus the transparent breakdown. */
+export interface RoundScore {
+  total: number; // 0–100 composite
+  band: Band;
+  metrics: ScoreMetric[];
+  /** Raw measured values for the reveal visuals (e.g. angleErrorDeg, splitPct). */
+  detail: Record<string, number>;
+}
+
+/** Base round shape. Games extend this with their target spec. */
+export interface BaseRound {
+  index: number;
+  prompt: string;
+}
+
+/**
+ * The contract every game implements. GameShell drives the loop; a game supplies only
+ * these. Geometry is normalized to [0,1] inside rounds and scaled to `size` at render;
+ * `score` receives `size` so pixel-space maths (e.g. area split) lines up with the stroke.
+ */
+export interface GameDefinition<TRound extends BaseRound = BaseRound> {
+  id: string;
+  title: string;
+  category: 'geometry';
+  tagline: string;
+  difficulties: DifficultyId[];
+  roundCount: number;
+
+  /** Vector art for the menu tile. */
+  Tile: ComponentType<{ size?: number }>;
+
+  createRounds(difficulty: DifficultyId, seed?: number): TRound[];
+
+  /** The prompt line shown above the canvas. */
+  Prompt: ComponentType<{ round: TRound }>;
+  /** The reference line/shape drawn on the canvas before the player draws. */
+  Reference: ComponentType<{ round: TRound; size: Size }>;
+  /** Pure scoring — no React/Skia/timers. */
+  score(stroke: Stroke, round: TRound, size: Size): RoundScore;
+  /** The animated "show the maths" overlay after the stroke ends. */
+  Reveal: ComponentType<{ stroke: Stroke; round: TRound; score: RoundScore; size: Size }>;
+}
