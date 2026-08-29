@@ -40,6 +40,12 @@ export interface BaseRound {
 }
 
 /**
+ * Result of an optional pre-scoring check. When a game supplies `validate`, an invalid
+ * stroke does NOT consume the round — the shell shows `hint` and lets the player redraw.
+ */
+export type ValidationResult = { ok: true } | { ok: false; hint: string };
+
+/**
  * The contract every game implements. GameShell drives the loop; a game supplies only
  * these. Geometry is normalized to [0,1] inside rounds and scaled to `size` at render;
  * `score` receives `size` so pixel-space maths (e.g. area split) lines up with the stroke.
@@ -64,6 +70,12 @@ export interface GameDefinition<TRound extends BaseRound = BaseRound> {
   Prompt: ComponentType<{ round: TRound }>;
   /** The reference line/shape drawn on the canvas before the player draws. */
   Reference: ComponentType<{ round: TRound; size: Size }>;
+  /**
+   * Optional pre-scoring validity check. Returns `{ ok: false, hint }` to reject a stroke
+   * (e.g. a divide cut that doesn't pass all the way through the shape); the round is not
+   * consumed and the hint is shown. Omit for games where any stroke is scorable.
+   */
+  validate?(stroke: Stroke, round: TRound, size: Size): ValidationResult;
   /** Pure scoring — no React/Skia/timers. */
   score(stroke: Stroke, round: TRound, size: Size): RoundScore;
   /** The animated "show the maths" overlay after the stroke ends. */

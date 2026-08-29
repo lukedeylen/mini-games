@@ -14,6 +14,8 @@ export interface Session<TRound extends BaseRound> {
   results: RoundResult[];
   lastScore?: RoundScore;
   lastStroke?: Stroke;
+  /** Set when the last stroke failed the game's validate() — the round was not consumed. */
+  invalidHint?: string;
   total: number;
   submit: (stroke: Stroke, size: Size) => void;
   next: () => void;
@@ -32,12 +34,23 @@ export function useGameSession<TRound extends BaseRound>(
   const [results, setResults] = useState<RoundResult[]>([]);
   const [lastScore, setLastScore] = useState<RoundScore | undefined>();
   const [lastStroke, setLastStroke] = useState<Stroke | undefined>();
+  const [invalidHint, setInvalidHint] = useState<string | undefined>();
 
   const round = rounds[index];
   const total = aggregate(results.map((r) => r.score.total));
 
   const submit = (stroke: Stroke, size: Size) => {
     if (phase !== 'draw') return;
+    // Optional validity gate: an invalid stroke does not consume the round — the player
+    // sees a hint and redraws. Games without validate() score every stroke as before.
+    if (def.validate) {
+      const verdict = def.validate(stroke, round, size);
+      if (!verdict.ok) {
+        setInvalidHint(verdict.hint);
+        return;
+      }
+    }
+    setInvalidHint(undefined);
     const score = def.score(stroke, round, size);
     const result: RoundResult = { index, prompt: round.prompt, spec: round, stroke, score };
     setResults((prev) => [...prev, result]);
@@ -51,6 +64,7 @@ export function useGameSession<TRound extends BaseRound>(
       setIndex((i) => i + 1);
       setLastScore(undefined);
       setLastStroke(undefined);
+      setInvalidHint(undefined);
       setPhase('draw');
       return;
     }
@@ -70,5 +84,5 @@ export function useGameSession<TRound extends BaseRound>(
     void historyRepository.save(gameResult);
   };
 
-  return { rounds, index, round, phase, results, lastScore, lastStroke, total, submit, next };
+  return { rounds, index, round, phase, results, lastScore, lastStroke, invalidHint, total, submit, next };
 }

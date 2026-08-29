@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@jest/globals';
-import { scoreDivide, createDivideRounds, type DivideRound } from './scoring';
+import { scoreDivide, validateDivide, createDivideRounds, type DivideRound } from './scoring';
 import type { Stroke } from '@/lib/stroke';
 import { regularShapes } from '@/lib/shapes';
 
@@ -15,7 +15,6 @@ const round: DivideRound = {
   shape: square,
   prompt: '',
   tolBalance: 0.32, // medium
-  tolStraight: 0.55,
 };
 
 // Square spans x≈[49.7, 250.3] at size 300; a vertical cut at x splits it by area.
@@ -60,6 +59,65 @@ describe('scoreDivide — balanced feel (linear falloff)', () => {
   it('reserves ~100 for a near-perfect cut', () => {
     const almost = scoreDivide(cutFor(147), round, size).total; // ~48/52
     expect(almost).toBeGreaterThan(scoreDivide(cutFor(142), round, size).total);
+  });
+});
+
+describe('validateDivide — the cut must pass all the way through', () => {
+  it('accepts a full cut that starts and ends outside the shape', () => {
+    expect(validateDivide(vStroke(150), round, size)).toEqual({ ok: true });
+  });
+
+  it('rejects a cut that stops inside the shape', () => {
+    // Starts above the square (outside) but ends at its centre (inside).
+    const stub: Stroke = { points: [{ x: 150, y: 10, t: 0 }, { x: 150, y: 150, t: 10 }] };
+    const res = validateDivide(stub, round, size);
+    expect(res.ok).toBe(false);
+  });
+
+  it('rejects a cut drawn entirely outside the shape', () => {
+    const miss: Stroke = { points: [{ x: 290, y: 10, t: 0 }, { x: 290, y: 290, t: 10 }] };
+    expect(validateDivide(miss, round, size).ok).toBe(false);
+  });
+
+  it('rejects a stroke that never leaves the inside of the shape', () => {
+    const inside: Stroke = { points: [{ x: 120, y: 120, t: 0 }, { x: 180, y: 180, t: 10 }] };
+    expect(validateDivide(inside, round, size).ok).toBe(false);
+  });
+});
+
+describe('scoreDivide — the score is purely how close the ratio is', () => {
+  // A gently curved cut down the middle (a "banana-spine" style cut) is scored on balance
+  // alone — the shape of the cut never matters, only how evenly it halves the area.
+  function curvedCut(amp: number): Stroke {
+    return {
+      points: Array.from({ length: 24 }, (_, i) => {
+        const y = 10 + (280 * i) / 23;
+        const x = 150 + amp * Math.sin((Math.PI * (y - 10)) / 280);
+        return { x, y, t: i * 10 };
+      }),
+    };
+  }
+
+  it('scores a curved cut only on how well it halves the area', () => {
+    expect(validateDivide(curvedCut(12), round, size)).toEqual({ ok: true });
+    const score = scoreDivide(curvedCut(12), round, size);
+    expect(score.metrics).toHaveLength(1);
+    expect(score.metrics[0].key).toBe('balance');
+    expect(score.detail.imbalance).toBeLessThan(0.15);
+    expect(score.total).toBeGreaterThanOrEqual(70);
+  });
+
+  it('a messy cut that still halves the area scores as well as a clean one', () => {
+    // A hard zig-zag that stays symmetric about the centre balances the area perfectly, so
+    // it is scored the same as a clean centred cut — the cut shape is not judged.
+    const zig: Stroke = {
+      points: Array.from({ length: 20 }, (_, i) => ({
+        x: 150 + (i % 2 === 0 ? -35 : 35),
+        y: 10 + (280 * i) / 19,
+        t: i * 10,
+      })),
+    };
+    expect(scoreDivide(zig, round, size).total).toBeCloseTo(scoreDivide(vStroke(150), round, size).total, 0);
   });
 });
 

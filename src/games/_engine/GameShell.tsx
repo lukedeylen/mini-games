@@ -114,9 +114,18 @@ function GameRun<TRound extends BaseRound>({
           </Box>
 
           {!isReveal ? (
-            <Text variant="label" color="inkMuted" style={{ textAlign: 'center', marginTop: theme.spacing.md }}>
-              {def.input === 'tap' ? 'Tap the spot' : 'Draw in one stroke'}
-            </Text>
+            session.invalidHint ? (
+              <Text
+                variant="label"
+                style={{ textAlign: 'center', marginTop: theme.spacing.md, color: theme.colors.off }}
+              >
+                {session.invalidHint}
+              </Text>
+            ) : (
+              <Text variant="label" color="inkMuted" style={{ textAlign: 'center', marginTop: theme.spacing.md }}>
+                {def.input === 'tap' ? 'Tap the spot' : 'Draw in one stroke'}
+              </Text>
+            )
           ) : null}
         </Box>
 

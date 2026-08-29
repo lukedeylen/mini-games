@@ -16,6 +16,13 @@ const LABEL: Record<DifficultyId, string> = { easy: 'Easy', medium: 'Medium', ha
 export default function PlayScreen() {
   const { gameId } = useLocalSearchParams<{ gameId: string }>();
   const router = useRouter();
+  // Go back if there's history, otherwise return to the menu. After a dev hot-reload the app
+  // boots straight onto this URL with an empty stack, so a bare router.back() has nowhere to
+  // go ("GO_BACK was not handled"); falling back to the home route keeps back/close working.
+  const goBack = React.useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, [router]);
   const def = getGame(String(gameId));
   const [difficulty, setDifficulty] = useState<DifficultyId>('easy');
   const [started, setStarted] = useState(false);
@@ -23,7 +30,7 @@ export default function PlayScreen() {
   if (!def) {
     return (
       <Screen>
-        <Header title="Not found" onBack={() => router.back()} />
+        <Header title="Not found" onBack={goBack} />
         <Text variant="body" color="inkMuted">
           That game doesn’t exist.
         </Text>
@@ -34,14 +41,14 @@ export default function PlayScreen() {
   if (started) {
     return (
       <Screen>
-        <GameShell def={def} difficulty={difficulty} onExit={() => router.back()} />
+        <GameShell def={def} difficulty={difficulty} onExit={goBack} />
       </Screen>
     );
   }
 
   return (
     <Screen>
-      <Header title={def.title} onBack={() => router.back()} />
+      <Header title={def.title} onBack={goBack} />
       <Box flex={1} gap="lg" paddingTop="sm">
         <Box alignItems="center" gap="md" paddingVertical="lg">
           <Box width={96} height={96} borderRadius="lg" backgroundColor="surface" borderWidth={1} borderColor="hairline" alignItems="center" justifyContent="center">

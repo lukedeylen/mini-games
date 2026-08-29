@@ -1,13 +1,13 @@
 import React from 'react';
-import Svg, { Polygon, Line as SvgLine, Text as SvgText } from 'react-native-svg';
+import Svg, { Polygon, Polyline, Line as SvgLine, Text as SvgText } from 'react-native-svg';
 import { PromptBanner } from '@/components/game/PromptBanner';
 import { useAppTheme } from '@/theme';
 import type { GameDefinition, RoundScore, Size } from '@/games/_engine/types';
 import { toVecs, type Stroke } from '@/lib/stroke';
-import { fitLine, clipToHalfPlane } from '@/lib/geometry';
+import { resampleOpen, splitPolygonByPolyline } from '@/lib/geometry';
 import { scaleShape } from '@/lib/shapes';
 import { bandColor } from '@/components/feedback/bands';
-import { createDivideRounds, scoreDivide, type DivideRound } from './scoring';
+import { createDivideRounds, scoreDivide, validateDivide, CUT_MAX_NODES, type DivideRound } from './scoring';
 
 const toStr = (pts: { x: number; y: number }[]) => pts.map((p) => `${p.x},${p.y}`).join(' ');
 
@@ -24,26 +24,21 @@ function Reference({ round, size }: { round: DivideRound; size: Size }) {
 function Reveal({ stroke, round, score, size }: { stroke: Stroke; round: DivideRound; score: RoundScore; size: Size }) {
   const theme = useAppTheme();
   const poly = scaleShape(round.shape.points, size.width);
-  const line = fitLine(toVecs(stroke));
-  const posPoly = clipToHalfPlane(poly, line, true);
-  const negPoly = clipToHalfPlane(poly, line, false);
-  const half = size.width;
-  const e = {
-    x1: line.point.x - line.dir.x * half,
-    y1: line.point.y - line.dir.y * half,
-    x2: line.point.x + line.dir.x * half,
-    y2: line.point.y + line.dir.y * half,
-  };
+  const path = resampleOpen(toVecs(stroke), CUT_MAX_NODES);
+  const split = splitPolygonByPolyline(poly, path);
   const color = bandColor(score.band, theme.colors);
   const pos = Math.round(score.detail.positivePct);
   const neg = Math.round(score.detail.negativePct);
 
   return (
     <Svg width={size.width} height={size.height}>
-      <Polygon points={toStr(posPoly)} fill={theme.colors.accent} opacity={0.28} />
-      <Polygon points={toStr(negPoly)} fill={theme.colors.ink} opacity={0.1} />
+      {/* Whole shape faintly filled, then one real sub-region tinted with the accent so the
+          two halves read against each other — works the same for a straight or curved cut. */}
+      <Polygon points={toStr(poly)} fill={theme.colors.ink} opacity={0.1} />
+      {split ? <Polygon points={toStr(split.regionA)} fill={theme.colors.accent} opacity={0.28} /> : null}
       <Polygon points={toStr(poly)} fill="none" stroke={theme.colors.ink} strokeWidth={theme.drawing.referenceStrokeWidth} strokeLinejoin="round" />
-      <SvgLine {...e} stroke={color} strokeWidth={theme.drawing.userStrokeWidth} strokeLinecap="round" />
+      {/* The player's actual cut path, exactly as drawn. */}
+      <Polyline points={toStr(toVecs(stroke))} fill="none" stroke={color} strokeWidth={theme.drawing.userStrokeWidth} strokeLinecap="round" strokeLinejoin="round" />
       <SvgText x={size.width * 0.5} y={20} fill={theme.colors.ink} fontSize={16} fontWeight="bold" textAnchor="middle">
         {`${pos}% / ${neg}%`}
       </SvgText>
@@ -71,6 +66,7 @@ export const divideGame: GameDefinition<DivideRound> = {
   createRounds: createDivideRounds,
   Prompt: ({ round }) => <PromptBanner text={round.prompt} />,
   Reference,
+  validate: validateDivide,
   score: scoreDivide,
   Reveal,
 };

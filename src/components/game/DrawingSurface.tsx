@@ -29,6 +29,10 @@ export function DrawingSurface({ size, reference, overlay, capturing, mode = 'st
   const theme = useAppTheme();
   const [points, setPoints] = useState<Point[]>([]);
   const startT = useRef(0);
+  // Ref mirror of the live stroke so onResponderRelease can hand the final points to the
+  // parent WITHOUT calling parent setState from inside a setPoints updater (which React
+  // forbids — "cannot update a component while rendering a different component").
+  const pointsRef = useRef<Point[]>([]);
   const active = capturing && !overlay;
   const minPoints = mode === 'tap' ? 1 : 2;
 
@@ -36,7 +40,9 @@ export function DrawingSurface({ size, reference, overlay, capturing, mode = 'st
     const { locationX, locationY } = e.nativeEvent;
     const x = Math.max(0, Math.min(size, locationX));
     const y = Math.max(0, Math.min(size, locationY));
-    setPoints((prev) => [...prev, { x, y, t: Date.now() - startT.current }]);
+    const next = [...pointsRef.current, { x, y, t: Date.now() - startT.current }];
+    pointsRef.current = next;
+    setPoints(next);
   };
 
   return (
@@ -96,15 +102,17 @@ export function DrawingSurface({ size, reference, overlay, capturing, mode = 'st
         onResponderGrant={(e) => {
           if (!active) return;
           startT.current = Date.now();
-          setPoints([{ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY, t: 0 }]);
+          const start = [{ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY, t: 0 }];
+          pointsRef.current = start;
+          setPoints(start);
         }}
         onResponderMove={(e) => active && addPoint(e)}
         onResponderRelease={() => {
           if (!active) return;
-          setPoints((prev) => {
-            if (prev.length >= minPoints) onStrokeComplete({ points: prev });
-            return prev;
-          });
+          // Read from the ref and notify the parent directly in the event handler — never
+          // from inside a state updater.
+          const pts = pointsRef.current;
+          if (pts.length >= minPoints) onStrokeComplete({ points: pts });
         }}
       />
     </Box>
