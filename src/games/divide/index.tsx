@@ -8,6 +8,7 @@ import { resampleOpen, splitPolygonByPolyline } from '@/lib/geometry';
 import { scaleShape } from '@/lib/shapes';
 import { bandColor } from '@/components/feedback/bands';
 import { createDivideRounds, scoreDivide, validateDivide, CUT_MAX_NODES, type DivideRound } from './scoring';
+import { buildDailyDivideRound, DAILY_DIFFICULTY } from './daily';
 
 const toStr = (pts: { x: number; y: number }[]) => pts.map((p) => `${p.x},${p.y}`).join(' ');
 
@@ -62,6 +63,13 @@ export const divideGame: GameDefinition<DivideRound> = {
   tagline: 'One cut, two equal halves',
   difficulties: ['easy', 'medium', 'hard'],
   roundCount: 5,
+  // The flagship daily (docs/06): one surprise shape a day, one cut, reusing all of the scoring
+  // and reveal below. `daily.build` is a pure, guarded function of the day seed.
+  daily: {
+    rounds: 1,
+    difficulty: DAILY_DIFFICULTY,
+    build: (daySeed) => [buildDailyDivideRound(daySeed)],
+  },
   Tile,
   createRounds: createDivideRounds,
   Prompt: ({ round }) => <PromptBanner text={round.prompt} />,

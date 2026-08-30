@@ -46,6 +46,21 @@ export interface BaseRound {
 export type ValidationResult = { ok: true } | { ok: false; hint: string };
 
 /**
+ * Opt-in daily capability. A game that supplies `daily` can be played as the one-attempt,
+ * seeded Daily challenge (docs/06); a game that omits it is practice-only and never shows a
+ * Daily button. A daily is just a seeded session of `rounds` rounds (usually one), reusing the
+ * game's own score/Reference/Reveal/validate untouched.
+ */
+export interface DailySpec<TRound extends BaseRound = BaseRound> {
+  /** How many rounds today's daily has. Almost always 1 (round-less). */
+  rounds: number;
+  /** The fixed difficulty the daily runs at — dailies aren't difficulty-pickable. */
+  difficulty: DifficultyId;
+  /** Deterministic from the day seed — the same seed yields the same puzzle for everyone. */
+  build(daySeed: number): TRound[];
+}
+
+/**
  * The contract every game implements. GameShell drives the loop; a game supplies only
  * these. Geometry is normalized to [0,1] inside rounds and scaled to `size` at render;
  * `score` receives `size` so pixel-space maths (e.g. area split) lines up with the stroke.
@@ -60,6 +75,9 @@ export interface GameDefinition<TRound extends BaseRound = BaseRound> {
 
   /** How the round is captured. Defaults to 'stroke' when omitted. */
   input?: InputMode;
+
+  /** Present ⇒ this game can be played as the Daily. Absent ⇒ practice-only (docs/06). */
+  daily?: DailySpec<TRound>;
 
   /** Vector art for the menu tile. */
   Tile: ComponentType<{ size?: number }>;

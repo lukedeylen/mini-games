@@ -81,6 +81,13 @@ function normalize(raw: Vec[]): Vec[] {
   return raw.map((p) => ({ x: 0.5 + (p.x - cx) * scale, y: 0.5 + (p.y - cy) * scale }));
 }
 
+/**
+ * The familiar-object deck. Every shape here is authored convex or only mildly concave so at
+ * least one clean straight cut halves it (a hard requirement for Divide's splitter — see
+ * docs/06 §5 and games/divide/daily.ts). New everyday objects power the Daily's "surprise, with
+ * the occasional wink"; the guard test (divide/daily.test.ts) fails the build if one ever slips
+ * past that requirement.
+ */
 export const familiarShapes: ShapePolygon[] = [
   { id: 'star', name: 'Star', source: 'familiar', points: star() },
   { id: 'heart', name: 'Heart', source: 'familiar', points: heart() },
@@ -96,6 +103,49 @@ export const familiarShapes: ShapePolygon[] = [
     { x: 0.38, y: 0.1 }, { x: 0.62, y: 0.1 }, { x: 0.62, y: 0.38 }, { x: 0.9, y: 0.38 },
     { x: 0.9, y: 0.62 }, { x: 0.62, y: 0.62 }, { x: 0.62, y: 0.9 }, { x: 0.38, y: 0.9 },
     { x: 0.38, y: 0.62 }, { x: 0.1, y: 0.62 }, { x: 0.1, y: 0.38 }, { x: 0.38, y: 0.38 },
+  ] },
+  { id: 'bus', name: 'Bus', source: 'familiar', points: [
+    { x: 0.06, y: 0.34 }, { x: 0.82, y: 0.34 }, { x: 0.92, y: 0.44 }, { x: 0.92, y: 0.70 }, { x: 0.06, y: 0.70 },
+  ] },
+  { id: 'banana', name: 'Banana', source: 'familiar', points: [
+    { x: 0.14, y: 0.30 }, { x: 0.30, y: 0.22 }, { x: 0.52, y: 0.24 }, { x: 0.72, y: 0.34 }, { x: 0.86, y: 0.52 },
+    { x: 0.80, y: 0.60 }, { x: 0.66, y: 0.48 }, { x: 0.48, y: 0.42 }, { x: 0.30, y: 0.42 }, { x: 0.18, y: 0.44 },
+  ] },
+  { id: 'leaf', name: 'Leaf', source: 'familiar', points: [
+    { x: 0.20, y: 0.50 }, { x: 0.38, y: 0.26 }, { x: 0.62, y: 0.20 }, { x: 0.80, y: 0.34 }, { x: 0.80, y: 0.50 },
+    { x: 0.62, y: 0.74 }, { x: 0.38, y: 0.80 }, { x: 0.20, y: 0.66 },
+  ] },
+  { id: 'fish', name: 'Fish', source: 'familiar', points: [
+    { x: 0.10, y: 0.50 }, { x: 0.30, y: 0.32 }, { x: 0.58, y: 0.30 }, { x: 0.74, y: 0.42 },
+    { x: 0.90, y: 0.30 }, { x: 0.90, y: 0.70 }, { x: 0.74, y: 0.58 }, { x: 0.58, y: 0.70 }, { x: 0.30, y: 0.68 },
+  ] },
+  { id: 'apple', name: 'Apple', source: 'familiar', points: [
+    { x: 0.50, y: 0.20 }, { x: 0.66, y: 0.22 }, { x: 0.80, y: 0.34 }, { x: 0.82, y: 0.56 }, { x: 0.70, y: 0.78 },
+    { x: 0.54, y: 0.84 }, { x: 0.46, y: 0.84 }, { x: 0.30, y: 0.78 }, { x: 0.18, y: 0.56 }, { x: 0.20, y: 0.34 }, { x: 0.34, y: 0.22 },
+  ] },
+  { id: 'boot', name: 'Boot', source: 'familiar', points: [
+    { x: 0.28, y: 0.14 }, { x: 0.48, y: 0.14 }, { x: 0.48, y: 0.60 }, { x: 0.84, y: 0.60 }, { x: 0.86, y: 0.80 }, { x: 0.28, y: 0.80 },
+  ] },
+  { id: 'rocket', name: 'Rocket', source: 'familiar', points: [
+    { x: 0.50, y: 0.10 }, { x: 0.64, y: 0.34 }, { x: 0.64, y: 0.70 }, { x: 0.74, y: 0.84 }, { x: 0.26, y: 0.84 },
+    { x: 0.36, y: 0.70 }, { x: 0.36, y: 0.34 },
+  ] },
+  { id: 'mushroom', name: 'Mushroom', source: 'familiar', points: [
+    { x: 0.16, y: 0.44 }, { x: 0.34, y: 0.24 }, { x: 0.66, y: 0.24 }, { x: 0.84, y: 0.44 }, { x: 0.62, y: 0.46 },
+    { x: 0.62, y: 0.82 }, { x: 0.38, y: 0.82 }, { x: 0.38, y: 0.46 },
+  ] },
+  { id: 'tree', name: 'Tree', source: 'familiar', points: [
+    { x: 0.50, y: 0.12 }, { x: 0.70, y: 0.44 }, { x: 0.60, y: 0.44 }, { x: 0.80, y: 0.72 }, { x: 0.56, y: 0.72 },
+    { x: 0.56, y: 0.88 }, { x: 0.44, y: 0.88 }, { x: 0.44, y: 0.72 }, { x: 0.20, y: 0.72 }, { x: 0.40, y: 0.44 }, { x: 0.30, y: 0.44 },
+  ] },
+  { id: 'egg', name: 'Egg', source: 'familiar', points: [
+    { x: 0.50, y: 0.16 }, { x: 0.66, y: 0.24 }, { x: 0.76, y: 0.44 }, { x: 0.74, y: 0.66 }, { x: 0.60, y: 0.82 },
+    { x: 0.40, y: 0.82 }, { x: 0.26, y: 0.66 }, { x: 0.24, y: 0.44 }, { x: 0.34, y: 0.24 },
+  ] },
+  { id: 'key', name: 'Key', source: 'familiar', points: [
+    { x: 0.16, y: 0.40 }, { x: 0.34, y: 0.30 }, { x: 0.46, y: 0.40 }, { x: 0.86, y: 0.40 }, { x: 0.86, y: 0.52 },
+    { x: 0.78, y: 0.52 }, { x: 0.78, y: 0.60 }, { x: 0.70, y: 0.60 }, { x: 0.70, y: 0.52 }, { x: 0.46, y: 0.52 },
+    { x: 0.34, y: 0.62 }, { x: 0.16, y: 0.52 },
   ] },
 ];
 

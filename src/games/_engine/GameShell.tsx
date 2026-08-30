@@ -9,14 +9,21 @@ import { MetricBars } from '@/components/feedback/MetricBars';
 import { RevealTray } from '@/components/feedback/RevealTray';
 import { bandWord, bandColor } from '@/components/feedback/bands';
 import { ResultsView } from '@/components/game/ResultsView';
+import { DailyResultView } from './DailyResultView';
 import { useAppTheme } from '@/theme';
 import { useGameSession } from './useGameSession';
 import type { GameDefinition, BaseRound, DifficultyId } from './types';
+import type { GameMode } from '@/data/models';
 
 interface Props<TRound extends BaseRound> {
   def: GameDefinition<TRound>;
   difficulty: DifficultyId;
   onExit: () => void;
+  /** 'practice' (default) or the seeded one-attempt daily. */
+  mode?: GameMode;
+  /** Daily inputs — the day seed the round is built from and the 'YYYY-MM-DD' lock key. */
+  seed?: number;
+  dayKey?: string;
 }
 
 /** Wrapper: `runId` keys the run so "Play again" fully resets the session. */
@@ -30,12 +37,18 @@ function GameRun<TRound extends BaseRound>({
   difficulty,
   onExit,
   onReplay,
+  mode = 'practice',
+  seed,
+  dayKey,
 }: Props<TRound> & { onReplay: () => void }) {
   const theme = useAppTheme();
   const { width, height } = useWindowDimensions();
   const size = Math.max(200, Math.min(width - 48, height * 0.42, 400));
-  const session = useGameSession(def, difficulty, undefined);
+  const session = useGameSession(def, difficulty, { seed, mode, dayKey });
   const [peeking, setPeeking] = useState(false);
+
+  const isDaily = mode === 'daily';
+  const roundCount = session.rounds.length; // a daily is usually a single round
 
   // Give the tray enough height for its content so no metric bar clips. Grows with the
   // number of criteria (2 → compact, 3–4 → taller); the tray still scrolls as a fallback.
@@ -48,6 +61,15 @@ function GameRun<TRound extends BaseRound>({
   };
 
   if (session.phase === 'done') {
+    // A finished daily shows its one-and-done view (with Share); practice shows the results recap.
+    if (isDaily && session.lastResult) {
+      return (
+        <Box flex={1}>
+          <Header title={def.title} onClose={onExit} />
+          <DailyResultView def={def} result={session.lastResult} onExit={onExit} />
+        </Box>
+      );
+    }
     return (
       <Box flex={1}>
         <Header title={def.title} onClose={onExit} />
@@ -65,13 +87,13 @@ function GameRun<TRound extends BaseRound>({
   }
 
   const isReveal = session.phase === 'reveal';
-  const nextLabel = session.index < def.roundCount - 1 ? 'Next round' : 'See results';
+  const nextLabel = session.index < roundCount - 1 ? 'Next round' : isDaily ? 'See result' : 'See results';
   const score = session.lastScore;
 
   return (
     <Box flex={1}>
-      <Header title={def.title} onClose={onExit} />
-      <RoundPips total={def.roundCount} current={session.index} />
+      <Header title={isDaily ? `${def.title} · Daily` : def.title} onClose={onExit} />
+      {roundCount > 1 ? <RoundPips total={roundCount} current={session.index} /> : null}
 
       {/* Content area — relative so the reveal tray can anchor to its bottom */}
       <Box flex={1}>

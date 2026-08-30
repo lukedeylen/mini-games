@@ -12,8 +12,9 @@ import type { GameDefinition } from '@/games/_engine/types';
 
 function GameCard({ def }: { def: GameDefinition<any> }) {
   const router = useRouter();
+  // "Best" reflects practice runs only — a daily score never counts as your practice best.
   const best = useHistoryStore((s) => {
-    const mine = s.results.filter((r) => r.gameId === def.id);
+    const mine = s.results.filter((r) => r.gameId === def.id && r.mode === 'practice');
     return mine.length ? Math.max(...mine.map((r) => r.total)) : null;
   });
   return (
@@ -23,9 +24,12 @@ function GameCard({ def }: { def: GameDefinition<any> }) {
           <def.Tile size={40} />
         </Box>
         <Box flex={1} gap="xs">
-          <Text variant="title" color="ink">
-            {def.title}
-          </Text>
+          <Box flexDirection="row" alignItems="center" gap="sm">
+            <Text variant="title" color="ink">
+              {def.title}
+            </Text>
+            {def.daily ? <Chip label="Daily" tone="accent" /> : null}
+          </Box>
           <Text variant="label" color="inkMuted">
             {def.tagline}
           </Text>
@@ -37,6 +41,8 @@ function GameCard({ def }: { def: GameDefinition<any> }) {
 }
 
 export default function MenuScreen() {
+  // Games with a daily surface at the top (docs/06) — a stable partition, original order within.
+  const ordered = [...games.filter((g) => g.daily), ...games.filter((g) => !g.daily)];
   return (
     <Screen>
       <Box paddingTop="md" paddingBottom="sm">
@@ -51,7 +57,7 @@ export default function MenuScreen() {
           </Text>
         </Box>
         <Box gap="md">
-          {games.map((def) => (
+          {ordered.map((def) => (
             <GameCard key={def.id} def={def} />
           ))}
         </Box>
